@@ -3,14 +3,15 @@
 // same report, unfetched and committed_after_reading included.
 //   node live/check.mjs
 import { createRequire } from "module";
-import { runInThisContext } from "vm";
 import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from "fs";
 import { tmpdir } from "os";
 const require = createRequire(import.meta.url);
 const here = new URL(".", import.meta.url).pathname;
 globalThis.window = {};
-runInThisContext(readFileSync(here + "prompt.js", "utf8"), { filename: here + "prompt.js" });   // a browser script that sets window.*
+// prompt.js is written by export.py as lines "window.NAME = <JSON>;": read it as data, run nothing.
+for (const [, name, json] of readFileSync(here + "prompt.js", "utf8").matchAll(/^window\.(\w+) = (.*?);\n(?=window\.|$(?![\s\S]))/gms))
+  window[name] = JSON.parse(json);
 const T = require("./tools.js"), L = require("./ledger.js");
 const PY = process.env.PY || here + "../.venv/bin/python";   // or PY=/path/to/python
 const canonical = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x)

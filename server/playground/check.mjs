@@ -2,7 +2,6 @@
 // audit in data/, and check that every signature verifies in JS.
 //   node playground/check.mjs
 import { createRequire } from "module";
-import { runInThisContext } from "vm";
 import { execFileSync } from "child_process";
 import { readFileSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
@@ -10,7 +9,9 @@ const require = createRequire(import.meta.url);
 const A = require("./audit.js");
 const here = new URL(".", import.meta.url).pathname;
 globalThis.window = {};
-runInThisContext(readFileSync(here + "trials.js", "utf8"), { filename: here + "trials.js" });   // a browser script that sets window.*
+// trials.js is written by export.py as lines "window.NAME = <JSON>;": read it as data, run nothing.
+for (const [, name, json] of readFileSync(here + "trials.js", "utf8").matchAll(/^window\.(\w+) = (.*?);\n(?=window\.|$(?![\s\S]))/gms))
+  window[name] = JSON.parse(json);
 const py = JSON.parse(execFileSync(here + "../.venv/bin/python", [here + "dump_reports.py", here + "../data"],
   { maxBuffer: 1 << 28 }).toString());
 const canonical = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x)
