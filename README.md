@@ -40,6 +40,8 @@ read its logs skip.
 The full paper, *Who saw what: An audit record where agents stop and people decide*, is
 deposited on Humanities Commons: [doi:10.17613/vpv2r-1z781](https://doi.org/10.17613/vpv2r-1z781).
 
+[![M8ven Verified](https://m8ven.ai/badge/mcp/feyerabend-precize-ymk49q?variant=verified&v=1cd4afc0a9559961985739c8d0cb6550)](https://m8ven.ai/mcp/feyerabend-precize-ymk49q?s=readme)
+
 ## License
 
 The code is under the MIT License (`LICENSE`). The summary and the other texts are under
