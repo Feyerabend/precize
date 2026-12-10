@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 
 from audit import Answer, Entry, Record, Refused, fetch, render, report, store
 from audit.sign import load_key, new_key, pub_hex, read_keys, register, save_key, unregister
@@ -94,7 +95,9 @@ def _load(audit: str, logs: list[str] | None = None,
 
 
 def _agent_key(audit: str, log: str):
-    """The server's key for an agent log, made and registered on the log's first entry."""
+    """The server's key for an agent log, and whether it is new. A new key is registered
+    here but saved only once the log's first entry is written, so a refused first write
+    leaves no key file behind (finding 104)."""
     f = _folder(audit)
     path = f / ".keys" / f"{log}.pem"
     reg = read_keys(f).get(log)
@@ -102,13 +105,12 @@ def _agent_key(audit: str, log: str):
         if reg["kind"] != "agent" or not path.exists():
             raise Refused("person", f"log {log} is a person's; a person writes with "
                           "`python -m audit.person`, outside this server")
-        return load_key(path)
+        return load_key(path), False
     if (f / f"{log}.jsonl").exists():
         raise Refused("sig", f"log {log} was written unsigned; start a new log")
     k = new_key()
-    save_key(k, path)
     register(f, log, "agent", pub_hex(k))
-    return k
+    return k, True
 
 
 def _jsonable(x: Any) -> Any:
@@ -122,7 +124,16 @@ def _jsonable(x: Any) -> Any:
 
 
 # --- writing ------------------------------------------------------------------
-@mcp.tool()
+# Hints for clients (MCP tool annotations). The record is append-only: no tool removes
+# or rewrites an entry. `read` and `render` change nothing in the record but keep a
+# fetch ledger and write the rendered files, so they are not read-only.
+APPENDS = ToolAnnotations(read_only_hint=False, destructive_hint=False,
+                          idempotent_hint=False, open_world_hint=False)
+READS = ToolAnnotations(read_only_hint=True, destructive_hint=False,
+                        idempotent_hint=True, open_world_hint=False)
+
+
+@mcp.tool(annotations=APPENDS)
 def write(audit: str, log: str, id: str, act: str, body: str = "",
           kind: str = "person", value: str | None = None, object: str | None = None,
           sources: list[str] | None = None, rests: list[str] | None = None,
@@ -223,16 +234,18 @@ def write(audit: str, log: str, id: str, act: str, body: str = "",
               absent={"in": absent_in, "what": absent_what, "where": absent_where}
               if absent_what else None)
     f = _folder(audit)
-    new = log not in read_keys(f)
+    new = False
     try:
-        store.append(f, log, e, _agent_key(audit, log), after=after)
+        key, new = _agent_key(audit, log)
+        store.append(f, log, e, key, after=after)
     except (Refused, KeyError) as x:
         if new and not (f / f"{log}.jsonl").exists():
             unregister(f, log)
-            (f / ".keys" / f"{log}.pem").unlink(missing_ok=True)
         if isinstance(x, Refused):
             return {"refused": x.rule, "message": str(x)}
         return {"refused": "cite", "message": f"no such entry {x}"}
+    if new:
+        save_key(key, f / ".keys" / f"{log}.pem")
     out = {"ref": e.ref, "hash": e.hash}
     if act == "commit":
         first = fetch.read_first(f, _load(audit)).get(e.ref)
@@ -243,7 +256,7 @@ def write(audit: str, log: str, id: str, act: str, body: str = "",
     return out
 
 
-@mcp.tool()
+@mcp.tool(annotations=APPENDS)
 def read(audit: str, log: str, path: str, start: int = 1, end: int | None = None,
          plain: bool = False) -> dict:
     """Fetch lines start..end (at most 400) of a source file, for the agent run writing
@@ -270,7 +283,8 @@ def read(audit: str, log: str, path: str, start: int = 1, end: int | None = None
     return {"source": src, "text": fetch.plain(text) if plain else text}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 def merge(audit: str, folder: str) -> dict:
     """Read in log files handed over from elsewhere (a folder of <log>.jsonl), verify
     every hash, and merge them into the audit by hash. Forks are kept, not resolved."""
@@ -284,7 +298,7 @@ def merge(audit: str, folder: str) -> dict:
 
 
 # --- reading ------------------------------------------------------------------
-@mcp.tool(name="report")
+@mcp.tool(name="report", annotations=READS)
 def report_(audit: str, logs: list[str] | None = None,
             heads: dict[str, str] | None = None) -> dict:
     """The reports for an audit, computed now: withdrawn, fell (with chains), open
@@ -314,7 +328,7 @@ def report_(audit: str, logs: list[str] | None = None,
 
 
 
-@mcp.tool()
+@mcp.tool(annotations=READS)
 def entry(audit: str, ref: str) -> dict:
     """One entry, with what rests on it and what answers it."""
     rec = _load(audit)
@@ -326,7 +340,8 @@ def entry(audit: str, ref: str) -> dict:
             "answered_by": [x.ref for x in rec.entries() if any(a.ref == ref for a in x.answers)]}
 
 
-@mcp.tool(name="render")
+@mcp.tool(name="render", annotations=ToolAnnotations(
+    read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 def render_(audit: str) -> dict:
     """The audit as a document for a person to read: LaTeX made from the record and the
     reports, compiled to PDF if a TeX engine is found. Verdicts (the person's first,
@@ -337,7 +352,7 @@ def render_(audit: str) -> dict:
     return render.render(_folder(audit), OUT)
 
 
-@mcp.tool()
+@mcp.tool(annotations=READS)
 def audits() -> list[str]:
     """The audits on this server."""
     return sorted(p.name for p in DATA.iterdir() if p.is_dir()) if DATA.exists() else []
