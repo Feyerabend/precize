@@ -1,5 +1,7 @@
 # audit-record
 
+<!-- mcp-name: io.github.Feyerabend/precize -->
+
 A small MCP server for the audit record described in the paper *Who saw what*, after
 *Saying What You Mean* and Volume IV of *A Calculus of Representation*. A prototype:
 it computes the reports of the hand tests, and nothing has been proved.
@@ -7,7 +9,7 @@ it computes the reports of the hand tests, and nothing has been proved.
 - `audit/`: the library. `record.py` holds entries, logs (one JSON Lines file per author,
   hash-chained), the write-time rules, merging and forks. `reports.py` computes the
   reports, which are never stored.
-- `server.py`: the MCP wrapper. Tools: `write`, `report`, `entry`, `merge`, `audits`, `render`.
+- `server.py`: the MCP wrapper. Tools: `write`, `read`, `report`, `entry`, `merge`, `audits`, `render`.
   Resources: `audit://card`, `audit://{audit}/log/{log}`. Prompts: `audit_sentence`,
   `audit_argument`.
 - `docs/build_guide.py`: builds `out/guide.pdf`. Part I says what the record is for and how
@@ -39,6 +41,35 @@ The acts follow the card. Sixteen do the audit, and three keep the record.
 | `decide` | a person chooses a reading, past a nescio | the nescio it answers |
 | `ask` | a question for a person, open until another author answers | the entry it is about |
 | `close`, `show` | end a log; hand it over | — |
+
+## Installing
+
+The server is on PyPI as `precize` and in the MCP Registry as
+`io.github.Feyerabend/precize`. With `uv`:
+
+```bash
+uvx precize
+```
+
+or `pip install precize`, which gives the command `precize` (the server, on stdio) and
+`precize-person` (a person's own writing tool, the same as `python -m audit.person`
+below). A client entry:
+
+```json
+{
+  "mcpServers": {
+    "audit-record": {
+      "command": "uvx",
+      "args": ["precize"],
+      "env": {"AUDIT_SOURCES": "/path/to/your/source/texts"}
+    }
+  }
+}
+```
+
+Installed, the server keeps its audits in `~/.precize/data` and its rendered reports in
+`~/.precize/out`, and `read` fetches only from `~/.precize/sources` until `AUDIT_SOURCES`
+names another folder. Run from this folder instead, it keeps the defaults below.
 
 ## Running
 

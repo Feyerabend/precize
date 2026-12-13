@@ -1,0 +1,42 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Feyerabend/precize",
+  "title": "Precize: an audit record of what a sentence means",
+  "description": "Append-only, signed audit record for auditing vague sentences: agents propose, people decide.",
+  "repository": {
+    "url": "https://github.com/Feyerabend/precize",
+    "source": "github",
+    "subfolder": "server"
+  },
+  "websiteUrl": "https://github.com/Feyerabend/precize",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "precize",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "AUDIT_SOURCES",
+          "description": "Folder of source texts the read tool may fetch from (default ~/.precize/sources)",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "AUDIT_DATA",
+          "description": "Folder holding the audits and their logs (default ~/.precize/data)",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "AUDIT_OUT",
+          "description": "Folder for rendered reports (default ~/.precize/out)",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,8 @@ Each audit is a folder under AUDIT_DATA (default ./data), with one JSON Lines fi
 log. Writes are checked by the library's rules and appended. Reports are computed on
 every call and never stored.
 
-Run:  .venv/bin/python server.py      (stdio)
+Run:  .venv/bin/python server.py      (stdio, from this folder)
+      precize                           (stdio, when installed from PyPI)
 """
 from __future__ import annotations
 
@@ -17,13 +18,22 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from audit import Answer, Entry, Record, Refused, fetch, render, report, store
-from audit.sign import load_key, new_key, pub_hex, read_keys, register, save_key, unregister
+if __package__:  # installed: this file is precize.server, the library precize.audit
+    from .audit import Answer, Entry, Record, Refused, fetch, render, report, store
+    from .audit.sign import (load_key, new_key, pub_hex, read_keys, register, save_key,
+                             unregister)
+else:  # run from this folder: server.py beside audit/
+    from audit import Answer, Entry, Record, Refused, fetch, render, report, store
+    from audit.sign import load_key, new_key, pub_hex, read_keys, register, save_key, unregister
 
 HERE = Path(__file__).parent
-ROOT = Path(os.environ.get("AUDIT_SOURCES", HERE.parent))  # what `read` may fetch
-DATA = Path(os.environ.get("AUDIT_DATA", HERE / "data"))
-OUT = Path(os.environ.get("AUDIT_OUT", HERE / "out"))  # rendered reports, not the record
+# Installed, the defaults live under ~/.precize, and `read` may fetch nothing outside
+# ~/.precize/sources until AUDIT_SOURCES names a folder: a client may start the server
+# in any folder, even /, and the sources root should never be guessed from that.
+HOME = Path.home() / ".precize"
+ROOT = Path(os.environ.get("AUDIT_SOURCES", HOME / "sources" if __package__ else HERE.parent))
+DATA = Path(os.environ.get("AUDIT_DATA", HOME / "data" if __package__ else HERE / "data"))
+OUT = Path(os.environ.get("AUDIT_OUT", HOME / "out" if __package__ else HERE / "out"))
 CARD = Path(os.environ.get("AUDIT_CARD", HERE / "card.txt"))  # the procedure, plain text
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._()\-]{0,63}$")  # no ':' or '/'
 
@@ -388,5 +398,10 @@ def audit_argument(audit: str, argument: str, source: str) -> str:
             "a check on a premise until a person has granted it. " + STOP)
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """The `precize` command: serve on stdio."""
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

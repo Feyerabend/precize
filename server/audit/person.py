@@ -55,6 +55,8 @@ def write(folder, log, keyfile, d: dict, passphrase=None, after=None):
 
 
 def main(argv):
+    if len(argv) < 4:
+        raise SystemExit(__doc__)
     cmd, folder, log, keyfile, *rest = argv
     try:
         if cmd == "init":
@@ -75,5 +77,10 @@ def main(argv):
         return 1
 
 
-if __name__ == "__main__":
+def cli() -> None:
+    """The `precize-person` command, when installed: the same as `python -m audit.person`."""
     sys.exit(main(sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    cli()

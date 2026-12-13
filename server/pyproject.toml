@@ -1,9 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "mcp-audit"
+name = "precize"
 version = "0.1.0"
-description = "An audit record after Saying What You Mean: logs, cites, cascade, reports"
+description = "An MCP server for an append-only audit record of what a sentence means, after Saying What You Mean"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Set Lonnert" }]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["mcp>=2.3", "cryptography>=42"]
+keywords = ["mcp", "audit", "vagueness", "precization", "argumentation"]
+
+[project.urls]
+Repository = "https://github.com/Feyerabend/precize"
+Paper = "https://doi.org/10.17613/vpv2r-1z781"
+
+[project.scripts]
+precize = "precize.server:main"
+precize-person = "precize.audit.person:cli"
+
+# The repository keeps server.py and audit/ side by side, as they have always run; the
+# package puts them under one name, precize: precize.server and precize.audit.
+[tool.setuptools]
+packages = ["precize", "precize.audit"]
+package-dir = { "precize" = ".", "precize.audit" = "audit" }
+
+[tool.setuptools.package-data]
+precize = ["card.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
